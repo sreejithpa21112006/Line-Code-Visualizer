@@ -125,7 +125,7 @@ function ami(bits) {
   return [t, y];
 }
 
-function drawChart(title, pair, labels, signed) {
+function drawChart(title, pair, bits, signed) {
   const card = document.createElement("div");
   card.className = "chart-card";
 
@@ -134,28 +134,34 @@ function drawChart(title, pair, labels, signed) {
   charts.appendChild(card);
 
   const dpr = window.devicePixelRatio || 1;
-  const width = Math.max(680, charts.clientWidth - 20);
+  // Scale width with bit count so long inputs stay readable (card scrolls horizontally)
+  const width = Math.max(680, bits.length * 40 + 80, charts.clientWidth - 20);
   const height = 155;
 
   canvas.width = width * dpr;
   canvas.height = height * dpr;
+  canvas.style.width = width + "px";
+  canvas.style.height = height + "px";
 
   const ctx = canvas.getContext("2d");
   ctx.scale(dpr, dpr);
 
+  // One sample per segment (every other point in the y array)
   const values = [];
 
   for (let i = 0; i < pair[1].length; i += 2) {
     values.push(pair[1][i]);
   }
 
-  // Adjusted left margin down to 60 since the text is now vertical
-  const left = 60; 
+  const slotsPerBit = values.length / bits.length; // 1 or 2
+
+  const left = 60;
   const right = 18;
   const top = 30;
-  const bottom = 20;
+  const bottom = 12;
   const plotWidth = width - left - right;
   const step = plotWidth / values.length;
+  const bitWidth = step * slotsPerBit;
 
   const high = top + 15;
   const zero = top + 62;
@@ -163,26 +169,23 @@ function drawChart(title, pair, labels, signed) {
 
   ctx.clearRect(0, 0, width, height);
 
-  if (labels) {
-    ctx.font = "bold 14px Arial";
-    ctx.fillStyle = "#111";
-    ctx.textAlign = "center";
+  // Data bit labels (one per input bit, centered on each bit period)
+  ctx.font = "bold 14px Arial";
+  ctx.fillStyle = "#111";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
 
-    values.forEach((value, i) => {
-      ctx.fillText(
-        String(value),
-        left + step * (i + 0.5),
-        13
-      );
-    });
-  }
+  bits.split("").forEach((bit, i) => {
+    ctx.fillText(bit, left + bitWidth * (i + 0.5), 13);
+  });
 
+  // Dashed grid lines at bit boundaries
   ctx.strokeStyle = "rgba(128,128,128,0.5)";
   ctx.setLineDash([5, 5]);
   ctx.lineWidth = 1;
 
-  for (let i = 0; i <= values.length; i++) {
-    const x = left + step * i;
+  for (let i = 0; i <= bits.length; i++) {
+    const x = left + bitWidth * i;
 
     ctx.beginPath();
     ctx.moveTo(x, top);
@@ -192,6 +195,7 @@ function drawChart(title, pair, labels, signed) {
 
   ctx.setLineDash([]);
 
+  // Zero axis
   ctx.strokeStyle = "#777";
   ctx.lineWidth = 1;
 
@@ -200,6 +204,7 @@ function drawChart(title, pair, labels, signed) {
   ctx.lineTo(left + plotWidth, zero);
   ctx.stroke();
 
+  // Level labels
   ctx.fillStyle = "#333";
   ctx.font = "12px Arial";
   ctx.textAlign = "right";
@@ -217,6 +222,7 @@ function drawChart(title, pair, labels, signed) {
     return zero;
   }
 
+  // Waveform
   ctx.strokeStyle = "#1f77b4";
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -244,17 +250,17 @@ function drawChart(title, pair, labels, signed) {
 
   ctx.stroke();
 
-  // Draw the encoding title rotated vertically
+  // Encoding title rotated vertically
   ctx.save();
   ctx.fillStyle = "#222";
   ctx.font = "bold 14px Arial";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  
+
   ctx.translate(24, height / 2);
   ctx.rotate(-Math.PI / 2);
   ctx.fillText(title, 0, 0);
-  
+
   ctx.restore();
 }
 
@@ -284,7 +290,7 @@ function generate() {
   ];
 
   encodings.forEach(([title, pair, signed]) => {
-    drawChart(title, pair, true, signed);
+    drawChart(title, pair, bits, signed);
   });
 }
 
